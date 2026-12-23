@@ -39,10 +39,15 @@ namespace BARNEY_NS {
 #if RTC_DEVICE_CODE
   __rtc_device void UnpackTiles::run(const rtc::ComputeInterface &ci)
   {
+    if (numPixels.x <= 0 || numPixels.y <= 0) return;
     int tileIdx = ci.getBlockIdx().x;
       
     const CompressedColorTile  &colorTile  = in_color[tileIdx];
-    const CompressedNormalTile &normalTile = in_normal[tileIdx];
+    /* Normal tiles are optional (for example when denoising is disabled),
+       while the color path is always present.  Do not dereference the null
+       normal buffer in that mode. */
+    const CompressedNormalTile *normalTile
+      = in_normal ? &in_normal[tileIdx] : nullptr;
     const TileDesc        desc = descs[tileIdx];
       
     int subIdx = ci.getThreadIdx().x;
@@ -72,8 +77,8 @@ namespace BARNEY_NS {
       ;
 
     // and write normal, too, if so required
-    if (out_normal && in_normal) {
-      vec3f normal = normalTile.normal[subIdx].get3f();
+    if (out_normal && normalTile) {
+      vec3f normal = normalTile->normal[subIdx].get3f();
       out_normal[idx] = normal;
     }
   }
@@ -99,7 +104,11 @@ namespace BARNEY_NS {
     vec4f color = vec4f(localTiles[tileID].accum[pixelID])*accumScale;
     vec4f org = color;
     float scale = reduce_max((const vec3f&)color);
-    (vec3f&)color *= 1.f/scale;
+    /* A freshly cleared tile has zero radiance.  Keep it zero instead of
+       generating NaNs through 1/0; this is also the identity expected by the
+       host-side clear oracle. */
+    if (scale > 0.f)
+      (vec3f&)color *= 1.f/scale;
     out_color[tileID].scale[pixelID] = scale;
     out_color[tileID].rgba[pixelID]  = make_rgba(color);
     if (out_normal) {

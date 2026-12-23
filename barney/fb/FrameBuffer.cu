@@ -139,6 +139,7 @@ namespace BARNEY_NS {
                              uint32_t *out, vec2i outSize,
                              const uint32_t *in, vec2i inSize)
   {
+    if (outSize.x <= 0 || outSize.y <= 0) return;
     int tid = ci.getThreadIdx().x + ci.getBlockIdx().x * ci.getBlockDim().x;
     int ox = tid % outSize.x;
     int oy = tid / outSize.x;
@@ -155,6 +156,7 @@ namespace BARNEY_NS {
                             vec3f *out, vec2i outSize,
                             const vec3f *in, vec2i inSize)
   {
+    if (outSize.x <= 0 || outSize.y <= 0) return;
     int tid = ci.getThreadIdx().x + ci.getBlockIdx().x * ci.getBlockDim().x;
     int ox = tid % outSize.x;
     int oy = tid / outSize.x;
@@ -172,6 +174,7 @@ namespace BARNEY_NS {
                             vec4f *out, vec2i outSize,
                             const vec4f *in, vec2i inSize)
   {
+    if (outSize.x <= 0 || outSize.y <= 0) return;
     int tid = ci.getThreadIdx().x + ci.getBlockIdx().x * ci.getBlockDim().x;
     int ox = tid % outSize.x;
     int oy = tid / outSize.x;
@@ -212,11 +215,12 @@ namespace BARNEY_NS {
     if (doDenoising && needNormalChannel) {
       if (enableUpscaling && renderPixels != numPixels) {
         int totalOut = numPixels.x * numPixels.y;
-        __rtc_launch(device->rtc,
-                     upscale2xVec3fKernel,
-                     divRoundUp(totalOut, 256), 256,
-                     (vec3f*)linearNormalChannel, numPixels,
-                     denoiser->in_normal, renderPixels);
+        if (totalOut > 0)
+          __rtc_launch(device->rtc,
+                       upscale2xVec3fKernel,
+                       divRoundUp(totalOut, 256), 256,
+                       (vec3f*)linearNormalChannel, numPixels,
+                       denoiser->in_normal, renderPixels);
       } else {
         device->rtc->copy(linearNormalChannel, denoiser->in_normal,
                           renderPixels.x*renderPixels.y*sizeof(vec3f));
@@ -257,11 +261,12 @@ namespace BARNEY_NS {
       vec4f *colorSrc = denoiser->out_rgba;
       if (enableUpscaling && renderPixels != numPixels && upscaledColorChannel) {
         int totalOut = numPixels.x * numPixels.y;
-        __rtc_launch(device->rtc,
-                     upscale2xVec4fKernel,
-                     divRoundUp(totalOut, 256), 256,
-                     (vec4f*)upscaledColorChannel, numPixels,
-                     denoiser->out_rgba, renderPixels);
+        if (totalOut > 0)
+          __rtc_launch(device->rtc,
+                       upscale2xVec4fKernel,
+                       divRoundUp(totalOut, 256), 256,
+                       (vec4f*)upscaledColorChannel, numPixels,
+                       denoiser->out_rgba, renderPixels);
         device->rtc->sync();
         colorSrc = (vec4f*)upscaledColorChannel;
         outDims = numPixels;
@@ -279,7 +284,8 @@ namespace BARNEY_NS {
         LinearToFixed8 args = {
           (uint32_t*)linearColorChannel, colorSrc, outDims, srgb
         };
-        linear_toFixed8->launch(divRoundUp(vec2ui(outDims),bs),bs,&args);
+        if (outDims.x > 0 && outDims.y > 0)
+          linear_toFixed8->launch(divRoundUp(vec2ui(outDims),bs),bs,&args);
         device->rtc->copy(appMemory,linearColorChannel,
                           outDims.x*outDims.y*sizeof(uint32_t));
       } break;
@@ -358,11 +364,12 @@ namespace BARNEY_NS {
         // linearize at render resolution, then upscale to display resolution
         writeAuxChannel(renderAuxChannel,channel);
         int totalOut = numPixels.x * numPixels.y;
-        __rtc_launch(device->rtc,
-                     upscale2xUint32Kernel,
-                     divRoundUp(totalOut, 256), 256,
-                     (uint32_t*)linearAuxChannel, numPixels,
-                     (const uint32_t*)renderAuxChannel, renderPixels);
+        if (totalOut > 0)
+          __rtc_launch(device->rtc,
+                       upscale2xUint32Kernel,
+                       divRoundUp(totalOut, 256), 256,
+                       (uint32_t*)linearAuxChannel, numPixels,
+                       (const uint32_t*)renderAuxChannel, renderPixels);
         device->rtc->sync();
       } else {
         writeAuxChannel(linearAuxChannel,channel);
@@ -470,4 +477,3 @@ namespace BARNEY_NS {
 
   RTC_EXPORT_COMPUTE2D(linearToFixed8,LinearToFixed8);
 }
-

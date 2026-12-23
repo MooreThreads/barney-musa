@@ -4,6 +4,9 @@
 
 #include "rtcore/AppInterface.h"
 #include "barney/api/Context.h"
+#if defined(__MUSACC__)
+# include <musa_runtime.h>
+#endif
 #if BARNEY_MPI
 # include "barney/common/MPIWrappers.h"
 # include "barney/barney_mpi.h"
@@ -799,10 +802,14 @@ namespace barney_api {
                             const int *_gpuIDs,
                             int  numGPUs)
   {
-#ifdef __CUDACC__
+#if defined(__CUDACC__)
     auto initial_rc = cudaGetLastError();
     if (initial_rc != cudaSuccess)
       printf("#barney WARNING: there seems to be a CUDA error state set _before_ the barney device is being created. This typically indicates an error in the application; I'm going to silently 'eat' this first error, but if the app will later set other error states this is almost certainly going to cause some issues\n");
+#elif defined(__MUSACC__)
+    auto initial_rc = musaGetLastError();
+    if (initial_rc != musaSuccess)
+      printf("#barney WARNING: there seems to be a MUSA error state set _before_ the barney device is being created. This typically indicates an error in the application; this is almost certainly going to cause issues\n");
 #endif
 
     LOG_API_ENTRY;

@@ -9,12 +9,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-__global__ void dummyKernel()
+#if defined(__CUDACC__) || defined(__MUSACC__)
+# define BARNEY_DUMMY_GLOBAL __global__
+#else
+/* Host-only compilation is used for the API/linker glue.  Keep the symbol
+   available there without pretending to execute a GPU kernel on the CPU. */
+# define BARNEY_DUMMY_GLOBAL
+#endif
+
+BARNEY_DUMMY_GLOBAL void dummyKernel()
 {
   /* nothing */
 }
 
 extern "C" void dummy_anari()
 {
+#if defined(__CUDACC__) || defined(__MUSACC__)
   dummyKernel<<<32, 32>>>();
+#endif
 }

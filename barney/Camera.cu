@@ -86,6 +86,11 @@ namespace BARNEY_NS {
     vec3f dir_du = normalize(cross(dir_00, up));
     vec3f dir_dv = normalize(cross(dir_du, dir_00));
 
+    /* The ray setup consumes these as image-plane basis vectors.  Preserve
+       the configured horizontal field of view for non-square frames by
+       applying the camera aspect to the horizontal basis. */
+    dir_du *= aspect;
+
     dir_00 *= (float)(1.f / (2.0f * tanf((0.5f * fovy) * (float)M_PI / 180.0f)));
     // dir_00 -= 0.5f * dir_du;
     // dir_00 -= 0.5f * dir_dv;
@@ -269,4 +274,3 @@ namespace BARNEY_NS {
   }
 
 }
-

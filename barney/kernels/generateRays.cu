@@ -4,6 +4,11 @@
 // Apache-2.0
 
 
+// MUSA clang uses __MUSACC__; RTC headers key CUDA helpers on __CUDACC__.
+#if defined(__MUSACC__) && !defined(__CUDACC__)
+# define __CUDACC__ 1
+#endif
+
 #ifdef __CUDACC__
 # define OWL_DISABLE_TBB
 #endif
@@ -76,6 +81,10 @@ namespace BARNEY_NS {
       vec2i tileOffset = tileDescs[tileID].lower;
       int ix = (lPixelID % tileSize) + tileOffset.x;
       int iy = (lPixelID / tileSize) + tileOffset.y;
+
+      // Reject out-of-frame lanes in a partial boundary tile.
+      if (ix < 0 || iy < 0 || ix >= fbSize.x || iy >= fbSize.y)
+        return;
 
       Ray ray;
       PathState state;
@@ -304,5 +313,3 @@ namespace BARNEY_NS {
   }
   
 }
-
-
